@@ -1,33 +1,10 @@
-const CACHE='tahsilat-shell-v74';
-const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
-  self.skipWaiting();
-});
+// Eski Namaz Yoklama kabuğunu kaldırır ve kullanıcıyı yeni adrese gönderir.
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) await caches.delete(key);
+    await self.registration.unregister();
+    const windows = await self.clients.matchAll({ type: 'window' });
+    windows.forEach(client => client.navigate('https://namaz-yoklama-pwa.onrender.com/').catch(() => {}));
+  })());
 });
-
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  const url = new URL(req.url);
-
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(req).then(cached =>
-        cached || fetch(req).then(resp => {
-          const copy = resp.clone();
-          caches.open(CACHE).then(cache => cache.put(req, copy));
-          return resp;
-        })
-      )
-    );
-  }
-});
-
